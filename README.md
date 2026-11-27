@@ -1,6 +1,6 @@
 # Servitechnology WhatsApp Button 🚀
 
-**Servitechnology WhatsApp Button** is a premium, lightweight, and highly customizable floating WhatsApp button for WordPress, featuring an intelligent collision detection engine.
+**Servitechnology WhatsApp Button** is a **100% ad-free**, lightweight, and highly customizable floating WhatsApp button for WordPress, featuring an intelligent anti-collision engine — with zero external dependencies and zero upsells.
 
 ## ✨ Features
 

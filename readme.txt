@@ -2,9 +2,9 @@
 Contributors: crisorwen66ad9bab08
 Tags: whatsapp, chat, floating button, messenger, contact
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,6 +47,14 @@ The plugin calculates the height of other fixed elements in the same corner and 
 
 == Changelog ==
 
+= 1.1.0 =
+* Security & sanitization: automatic digits-only phone normalization, strict whitelists for position/language/checkboxes, hex color fallback and size clamping (40-80px).
+* Performance: debounced anti-collision engine scanning targeted DOM containers instead of `*`, plus cached language lookup in `gettext`.
+* Improved business hours: now supports overnight schedules crossing midnight (e.g., 22:00 to 06:00).
+* Unified plugin version metadata across header, constant and readme.
+
+= 1.0.1 =
+* Added independent ES/EN language selector and diagnostics improvements.
 
 = 1.0.0 =
 * Initial release.

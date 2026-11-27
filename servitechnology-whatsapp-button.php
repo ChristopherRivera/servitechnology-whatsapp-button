@@ -3,7 +3,7 @@
  * Plugin Name:       Servitechnology WhatsApp Button
  * Plugin URI:        https://servitechnology.cl
  * Description:       Botón flotante de WhatsApp premium con detección inteligente de colisiones. Se reposiciona automáticamente si detecta otros botones flotantes en la misma zona.
- * Version:           1.0.1
+ * Version:           1.1.0
  * Author:            Christopher Rivera - Servitechnology
  * Author URI:        https://servitechnology.cl
  * License:           GPL v2 or later
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 define( 'SERVITECH_WAB_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SERVITECH_WAB_URL', plugin_dir_url( __FILE__ ) );
-define( 'SERVITECH_WAB_VERSION', '1.0.0' );
+define( 'SERVITECH_WAB_VERSION', '1.1.0' );
 
 // ============================================================
 
@@ -30,23 +30,27 @@ function servitech_wab_custom_translations( $translated_text, $text, $domain ) {
         return $translated_text;
     }
 
-    $lang = get_option( 'servitech_wab_language', 'auto' );
-    
-    // Auto resolution
-    if ( $lang === 'auto' ) {
-        $locale = get_locale();
-        if ( strpos( $locale, 'es_' ) === 0 ) {
-            $lang = 'es';
+    static $resolved_lang = null;
+    if ( $resolved_lang === null ) {
+        $lang = get_option( 'servitech_wab_language', 'auto' );
+        if ( $lang === 'auto' ) {
+            $locale = get_locale();
+            $resolved_lang = ( strpos( $locale, 'es_' ) === 0 ) ? 'es' : 'en';
         } else {
-            $lang = 'en';
+            $resolved_lang = $lang;
         }
     }
 
-    if ( $lang === 'es' ) {
+    if ( $resolved_lang === 'es' ) {
         static $translations = null;
         if ( $translations === null ) {
-            $dict = include plugin_dir_path( __FILE__ ) . 'languages/translations.php';
-            $translations = isset( $dict['es'] ) ? $dict['es'] : array();
+            $dict_path = plugin_dir_path( __FILE__ ) . 'languages/translations.php';
+            if ( file_exists( $dict_path ) ) {
+                $dict = include $dict_path;
+                $translations = isset( $dict['es'] ) ? $dict['es'] : array();
+            } else {
+                $translations = array();
+            }
         }
         if ( isset( $translations[ $text ] ) ) {
             return $translations[ $text ];
@@ -84,22 +88,56 @@ function servitech_wab_admin_icon_css() {
 add_action( 'admin_init', 'servitech_wab_register_settings' );
 function servitech_wab_register_settings() {
     // Generales
-    register_setting( 'servitech_wab_group', 'servitech_wab_enabled', 'sanitize_text_field' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_phone', 'sanitize_text_field' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_enabled', 'servitech_wab_sanitize_checkbox' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_phone', 'servitech_wab_sanitize_phone' );
     register_setting( 'servitech_wab_group', 'servitech_wab_message', 'sanitize_textarea_field' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_language', 'sanitize_text_field' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_language', 'servitech_wab_sanitize_language' );
     // Tooltip
     register_setting( 'servitech_wab_group', 'servitech_wab_tooltip', 'sanitize_text_field' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_show_tooltip', 'sanitize_text_field' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_show_tooltip', 'servitech_wab_sanitize_checkbox' );
     // Apariencia
-    register_setting( 'servitech_wab_group', 'servitech_wab_position', 'sanitize_text_field' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_color', 'sanitize_hex_color' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_size', 'absint' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_hide_mobile', 'sanitize_text_field' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_position', 'servitech_wab_sanitize_position' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_color', 'servitech_wab_sanitize_color' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_size', 'servitech_wab_sanitize_size' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_hide_mobile', 'servitech_wab_sanitize_checkbox' );
     // Horario
-    register_setting( 'servitech_wab_group', 'servitech_wab_schedule_enabled', 'sanitize_text_field' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_schedule_start', 'sanitize_text_field' );
-    register_setting( 'servitech_wab_group', 'servitech_wab_schedule_end', 'sanitize_text_field' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_schedule_enabled', 'servitech_wab_sanitize_checkbox' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_schedule_start', 'servitech_wab_sanitize_time' );
+    register_setting( 'servitech_wab_group', 'servitech_wab_schedule_end', 'servitech_wab_sanitize_time' );
+}
+
+function servitech_wab_sanitize_checkbox( $value ) {
+    return ( 'yes' === $value ) ? 'yes' : 'no';
+}
+
+function servitech_wab_sanitize_phone( $value ) {
+    return preg_replace( '/\D+/', '', (string) $value );
+}
+
+function servitech_wab_sanitize_language( $value ) {
+    return in_array( $value, array( 'auto', 'es', 'en' ), true ) ? $value : 'auto';
+}
+
+function servitech_wab_sanitize_position( $value ) {
+    return in_array( $value, array( 'bottom-right', 'bottom-left' ), true ) ? $value : 'bottom-right';
+}
+
+function servitech_wab_sanitize_color( $value ) {
+    $hex = sanitize_hex_color( $value );
+    return $hex ? $hex : '#25D366';
+}
+
+function servitech_wab_sanitize_size( $value ) {
+    $size = absint( $value );
+    if ( $size < 40 || $size > 80 ) {
+        return 60;
+    }
+    return $size;
+}
+
+function servitech_wab_sanitize_time( $value ) {
+    $val = sanitize_text_field( $value );
+    return preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $val ) ? $val : '09:00';
 }
 
 
@@ -907,22 +945,22 @@ function servitech_wab_render_button() {
     $enabled = get_option( 'servitech_wab_enabled', 'yes' );
     if ( $enabled !== 'yes' ) return;
 
-    $phone = get_option( 'servitech_wab_phone', '' );
+    $phone = servitech_wab_sanitize_phone( get_option( 'servitech_wab_phone', '' ) );
     if ( empty( $phone ) ) return;
 
     $message       = get_option( 'servitech_wab_message', __( 'Hello! I would like to get more information.', 'servitechnology-whatsapp' ) );
     $tooltip       = get_option( 'servitech_wab_tooltip', __( 'Need help? Message us!', 'servitechnology-whatsapp' ) );
     $show_tooltip  = get_option( 'servitech_wab_show_tooltip', 'yes' );
-    $position      = get_option( 'servitech_wab_position', 'bottom-right' );
+    $position      = servitech_wab_sanitize_position( get_option( 'servitech_wab_position', 'bottom-right' ) );
     $hide_mobile   = get_option( 'servitech_wab_hide_mobile', 'no' );
-    $color         = get_option( 'servitech_wab_color', '#25D366' );
-    $size          = absint( get_option( 'servitech_wab_size', 60 ) );
+    $color         = servitech_wab_sanitize_color( get_option( 'servitech_wab_color', '#25D366' ) );
+    $size          = servitech_wab_sanitize_size( get_option( 'servitech_wab_size', 60 ) );
     $icon_size     = round( $size * 0.55 );
     $schedule_on   = get_option( 'servitech_wab_schedule_enabled', 'no' );
     $schedule_start = get_option( 'servitech_wab_schedule_start', '09:00' );
     $schedule_end   = get_option( 'servitech_wab_schedule_end', '18:00' );
 
-    $wa_url = 'https://wa.me/' . esc_attr( $phone ) . '?text=' . rawurlencode( $message );
+    $wa_url = 'https://wa.me/' . rawurlencode( $phone ) . '?text=' . rawurlencode( $message );
 
     $pos_css          = ( $position === 'bottom-left' ) ? 'left: 24px;' : 'right: 24px;';
     $align_items      = ( $position === 'bottom-left' ) ? 'flex-start' : 'flex-end';
@@ -1087,25 +1125,31 @@ function servitech_wab_render_button() {
         var position = '<?php echo esc_js($position); ?>';
         var wabSize  = <?php echo $size; ?>;
 
-        // ── A. DETECCIÓN INTELIGENTE DE COLISIONES ──
-        function detectCollisions() {
-            var allElements = document.querySelectorAll('*');
-            var colliders = [];
+        // ── A. DETECCIÓN INTELIGENTE DE COLISIONES (OPTIMIZADA CON DEBOUNCE) ──
+        var collisionTimer = null;
+        function scheduleCollisionCheck(delay) {
+            if (collisionTimer) clearTimeout(collisionTimer);
+            collisionTimer = setTimeout(detectCollisions, delay);
+        }
 
-            for (var i = 0; i < allElements.length; i++) {
-                var el = allElements[i];
+        function detectCollisions() {
+            var candidates = document.querySelectorAll('body > *, div, a, button, aside, section, iframe');
+            var colliders = [];
+            var viewW = window.innerWidth;
+            var viewH = window.innerHeight;
+
+            for (var i = 0; i < candidates.length; i++) {
+                var el = candidates[i];
                 if (el === wabContainer || wabContainer.contains(el) || el.contains(wabContainer)) continue;
 
                 var style = window.getComputedStyle(el);
                 if (style.position !== 'fixed') continue;
-                if (style.display === 'none' || style.visibility === 'hidden') continue;
+                if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
 
                 var rect = el.getBoundingClientRect();
                 if (rect.width > 200 || rect.height > 200) continue;
                 if (rect.width === 0 || rect.height === 0) continue;
 
-                var viewW = window.innerWidth;
-                var viewH = window.innerHeight;
                 var isBottom = (rect.bottom > viewH - 120);
                 var isRight  = (position === 'bottom-right') ? (rect.right > viewW - 120) : false;
                 var isLeft   = (position === 'bottom-left')  ? (rect.left < 120) : false;
@@ -1129,14 +1173,14 @@ function servitech_wab_render_button() {
             wabContainer.style.bottom = (highestPoint + 14) + 'px';
         }
 
-        setTimeout(detectCollisions, 1200);
-        window.addEventListener('resize', function() { setTimeout(detectCollisions, 300); });
+        scheduleCollisionCheck(900);
+        window.addEventListener('resize', function() { scheduleCollisionCheck(250); });
 
         if (typeof MutationObserver !== 'undefined') {
             new MutationObserver(function(mutations) {
                 for (var i = 0; i < mutations.length; i++) {
                     if (mutations[i].addedNodes.length || mutations[i].removedNodes.length) {
-                        setTimeout(detectCollisions, 500);
+                        scheduleCollisionCheck(400);
                         break;
                     }
                 }
@@ -1160,7 +1204,7 @@ function servitech_wab_render_button() {
             } catch(err) {}
         }
 
-        // ── C. HORARIO DE ATENCIÓN ──
+        // ── C. HORARIO DE ATENCIÓN (SOPORTA HORARIO DIURNO Y NOCTURNO) ──
         <?php if ($schedule_on === 'yes'): ?>
         (function() {
             var start = '<?php echo esc_js($schedule_start); ?>';
@@ -1171,7 +1215,8 @@ function servitech_wab_render_button() {
                 var ps = start.split(':'), pe = end.split(':');
                 var sm = parseInt(ps[0],10)*60 + parseInt(ps[1]||0,10);
                 var em = parseInt(pe[0],10)*60 + parseInt(pe[1]||0,10);
-                wabContainer.classList.toggle('outside-hours', !(current >= sm && current < em));
+                var inHours = (sm <= em) ? (current >= sm && current < em) : (current >= sm || current < em);
+                wabContainer.classList.toggle('outside-hours', !inHours);
             }
             checkSchedule();
             setInterval(checkSchedule, 60000);
@@ -1181,4 +1226,3 @@ function servitech_wab_render_button() {
     </script>
     <?php
 }
-?>
